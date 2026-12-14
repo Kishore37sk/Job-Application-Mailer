@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Application Mailer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Job Application Mailer</div>
+    <div id="setup" class="chips" aria-label="Setup status"></div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card" id="resume-card">
+        <h2>Resume</h2>
+        <div id="resume-info" class="muted">Loading…</div>
+        <form id="resume-form" class="stack">
+          <label class="file">
+            <input type="file" name="resume" accept="application/pdf" required>
+          </label>
+          <button type="submit" class="btn">Upload PDF</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>New application</h2>
+        <form id="job-form" class="stack">
+          <label>LinkedIn job URL
+            <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/jobs/view/1234567890/" required>
+          </label>
+          <details>
+            <summary>Optional details</summary>
+            <div class="stack">
+              <label>Company careers page URL <span class="muted">(used to find a recruiting email)</span>
+                <input name="careersPageUrl" type="url" placeholder="https://company.com/careers">
+              </label>
+              <label>Recipient email you already know
+                <input name="recipientEmail" type="email" placeholder="careers@company.com">
+              </label>
+              <label>Job title <input name="jobTitle"></label>
+              <label>Company <input name="company"></label>
+              <label>Paste job description <span class="muted">(if LinkedIn requires sign-in)</span>
+                <textarea name="jobDescription" rows="6"></textarea>
+              </label>
+            </div>
+          </details>
+          <button type="submit" class="btn primary">Analyze job</button>
+          <p id="job-msg" class="msg" role="status"></p>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Applications</h2>
+        <ul id="app-list" class="app-list"></ul>
+      </section>
+    </aside>
+
+    <section id="detail" class="detail">
+      <div class="empty">
+        <h1>Paste a LinkedIn job link to start</h1>
+        <p>The app reads the job, compares it with your resume, finds a verified recipient, and drafts an email.
+          Nothing is sent until you press <strong>Approve and Send</strong>.</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog">
+    <form method="dialog" class="stack">
+      <h2>Send this application?</h2>
+      <dl id="confirm-summary" class="kv"></dl>
+      <div class="row end">
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="send" class="btn primary" id="confirm-send">Send now</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# --- dependencies / build ---
+node_modules/
+gsuite-mcp/node_modules/
+gsuite-mcp/build/
+
+# --- secrets: never commit ---
+.env
+.env.*
+!.env.example
+credentials.json
+client_secret_*.json
+token.json
+
+# --- personal data ---
+# Runtime data: your resume PDF, application history, search results, tailored resumes
+data/
+
+# Your own resume files (contain phone number, personal email and home address)
+*.pdf
+
+# Job search output (contains recruiter email addresses - other people's personal data)
+Job_Search.html
+Job_Search*.csv
+
+# Scratch notes
+writing-block*.md
+*.log
+.playwright-mcp/

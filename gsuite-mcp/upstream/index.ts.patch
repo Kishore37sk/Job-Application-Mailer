@@ -1,0 +1,133 @@
+diff --git a/upstream/index.ts.orig b/src/index.ts
+index 8991563..e814936 100644
+--- a/upstream/index.ts.orig
++++ b/src/index.ts
+@@ -8,6 +8,7 @@ import {
+   McpError,
+ } from "@modelcontextprotocol/sdk/types.js";
+ import { google } from "googleapis";
++import { buildMimeMessage, encodeHeaderText, toBase64Url } from "./mime.js";
+ 
+ // Environment variables required for OAuth
+ const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+@@ -133,6 +134,39 @@ class GoogleWorkspaceServer {
+             required: ["to", "subject", "body"],
+           },
+         },
++        {
++          name: "send_email_with_attachment",
++          description:
++            "Send an email with optional HTML body and file attachments (multipart MIME). Returns JSON with the Gmail message id and threadId.",
++          inputSchema: {
++            type: "object",
++            properties: {
++              to: { type: "string", description: "Recipient email address(es), comma-separated" },
++              subject: { type: "string", description: "Email subject (UTF-8 allowed)" },
++              body: { type: "string", description: "Plain-text body" },
++              htmlBody: { type: "string", description: "Optional HTML alternative body" },
++              cc: { type: "string", description: "CC recipients (comma-separated)" },
++              bcc: { type: "string", description: "BCC recipients (comma-separated)" },
++              replyTo: { type: "string", description: "Reply-To address" },
++              fromName: { type: "string", description: "Display name for From (requires fromEmail)" },
++              fromEmail: { type: "string", description: "The authorized Gmail address or a verified alias" },
++              attachments: {
++                type: "array",
++                description: "Files to attach",
++                items: {
++                  type: "object",
++                  properties: {
++                    filename: { type: "string" },
++                    mimeType: { type: "string", description: "e.g. application/pdf" },
++                    contentBase64: { type: "string", description: "Standard base64 file content" },
++                    path: { type: "string", description: "Absolute path, only inside GSUITE_MCP_ATTACHMENT_DIR" },
++                  },
++                },
++              },
++            },
++            required: ["to", "subject", "body"],
++          },
++        },
+         {
+           name: "modify_email",
+           description: "Modify email labels (archive, trash, mark read/unread)",
+@@ -277,6 +311,8 @@ class GoogleWorkspaceServer {
+           return await this.handleSearchEmails(request.params.arguments);
+         case "send_email":
+           return await this.handleSendEmail(request.params.arguments);
++        case "send_email_with_attachment":
++          return await this.handleSendEmailWithAttachment(request.params.arguments);
+         case "modify_email":
+           return await this.handleModifyEmail(request.params.arguments);
+         case "list_events":
+@@ -457,7 +493,7 @@ class GoogleWorkspaceServer {
+         `To: ${to}`,
+         cc ? `Cc: ${cc}` : null,
+         bcc ? `Bcc: ${bcc}` : null,
+-        `Subject: ${subject}`,
++        `Subject: ${encodeHeaderText(subject)}`,
+       ]
+         .filter(Boolean)
+         .join("\r\n");
+@@ -501,6 +537,62 @@ class GoogleWorkspaceServer {
+     }
+   }
+ 
++  private async handleSendEmailWithAttachment(args: any) {
++    let mime: string;
++    try {
++      mime = buildMimeMessage(args || {});
++    } catch (error: any) {
++      return {
++        content: [{ type: "text", text: JSON.stringify({ status: "invalid", error: error.message }) }],
++        isError: true,
++      };
++    }
++    try {
++      // Small messages go in the JSON body like upstream send_email; larger
++      // ones use the media upload endpoint (message/rfc822, up to 35 MB).
++      const response =
++        Buffer.byteLength(mime, "utf8") < 4 * 1024 * 1024
++          ? await this.gmail.users.messages.send({
++              userId: "me",
++              requestBody: { raw: toBase64Url(mime) },
++            })
++          : await this.gmail.users.messages.send({
++              userId: "me",
++              requestBody: {},
++              media: { mimeType: "message/rfc822", body: mime },
++            });
++      return {
++        content: [
++          {
++            type: "text",
++            text: JSON.stringify({
++              status: "sent",
++              id: response.data.id,
++              threadId: response.data.threadId,
++              labelIds: response.data.labelIds || [],
++            }),
++          },
++        ],
++      };
++    } catch (error: any) {
++      const code = error?.response?.data?.error || error?.code || null;
++      return {
++        content: [
++          {
++            type: "text",
++            text: JSON.stringify({
++              status: "error",
++              error: error.message,
++              code,
++              httpStatus: error?.response?.status ?? null,
++            }),
++          },
++        ],
++        isError: true,
++      };
++    }
++  }
++
+   private async handleModifyEmail(args: any) {
+     try {
+       const { id, addLabels = [], removeLabels = [] } = args;
